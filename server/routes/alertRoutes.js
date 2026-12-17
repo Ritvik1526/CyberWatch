@@ -7,7 +7,8 @@ const {
   getAllAlerts,
   getAlertById,
   updateAlert,
-  deleteAlert
+  deleteAlert,
+  convertAlertToIncident
 } = require("../controllers/alertController");
 
 const { protect } = require("../middleware/authMiddleware");
@@ -20,6 +21,9 @@ router.post("/", createAlert);
 
 // Get all threat alerts
 router.get("/", getAllAlerts);
+
+// Convert an alert into an incident
+router.post("/:id/convert", convertAlertToIncident);
 
 // Get a specific threat alert
 router.get("/:id", getAlertById);

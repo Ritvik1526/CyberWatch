@@ -26,6 +26,7 @@ const COLORS = ["#e06c60", "#e3a64b", "#62b5a2", "#6495ed"];
 function Analytics() {
   const [eventData, setEventData] = useState([]);
   const [threatData, setThreatData] = useState([]);
+  const [protocolData, setProtocolData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -39,20 +40,13 @@ function Analytics() {
         API.get("/analytics/threats"),
       ]);
 
-      const events = eventsResponse.data;
-      const threats = threatsResponse.data;
+      const events = eventsResponse.data.analytics;
+      const threats = threatsResponse.data.analytics;
 
-      setEventData(
-        Array.isArray(events)
-          ? events
-          : events.eventTrends || events.events || []
-      );
+      setEventData(events?.eventsBySeverity || []);
+      setProtocolData(events?.eventsByProtocol || []);
+      setThreatData(threats?.threatsBySeverity || []);
 
-      setThreatData(
-        Array.isArray(threats)
-          ? threats
-          : threats.threatDistribution || threats.bySeverity || []
-      );
     } catch (err) {
       setError(
         err.response?.data?.message || "Unable to load analytics data."
@@ -66,21 +60,22 @@ function Analytics() {
     fetchAnalytics();
   }, []);
 
-  const severityData = ["Critical", "High", "Medium", "Low"].map(
-    (severity) => ({
+  const severityData = ["Critical", "High", "Medium", "Low"]
+    .map((severity) => ({
       name: severity,
-      value: threatData.reduce((total, item) => {
-        return total +
-          (item.severity === severity ? item.count || 0 : 0);
-      }, 0),
-    })
-  ).filter((item) => item.value > 0);
+      value: threatData.find(
+        (item) => item.severity === severity
+      )?.count || 0,
+    }))
+    .filter((item) => item.value > 0);
 
   return (
     <div className="dashboard-page">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">ANALYSIS / SECURITY INTELLIGENCE</div>
+          <div className="eyebrow">
+            ANALYSIS / SECURITY INTELLIGENCE
+          </div>
           <h1>Security Analytics</h1>
           <p>Understand security activity and threat patterns.</p>
         </div>
@@ -101,13 +96,17 @@ function Analytics() {
         <div className="stat-card">
           <Activity size={21} />
           <div className="stat-title">Event Data Points</div>
-          <div className="stat-value">{eventData.length}</div>
+          <div className="stat-value">
+            {eventData.reduce((sum, item) => sum + item.count, 0)}
+          </div>
         </div>
 
         <div className="stat-card">
           <ShieldAlert size={21} />
           <div className="stat-title">Threat Categories</div>
-          <div className="stat-value">{threatData.length}</div>
+          <div className="stat-value">
+            {threatData.length}
+          </div>
         </div>
       </div>
 
@@ -115,8 +114,8 @@ function Analytics() {
         <section className="panel chart-panel">
           <div className="panel-heading">
             <div>
-              <h2>Security Event Trends</h2>
-              <p>Daily event activity and critical events</p>
+              <h2>Security Events by Severity</h2>
+              <p>Distribution of recorded security events</p>
             </div>
             <BarChart3 size={20} />
           </div>
@@ -124,17 +123,23 @@ function Analytics() {
           {loading ? (
             <p className="empty-state">Loading chart...</p>
           ) : eventData.length === 0 ? (
-            <p className="empty-state">No event analytics available.</p>
+            <p className="empty-state">
+              No event analytics available.
+            </p>
           ) : (
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={eventData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#283746" />
-                <XAxis dataKey="day" stroke="#93a4b5" />
-                <YAxis stroke="#93a4b5" />
+                <XAxis dataKey="severity" stroke="#93a4b5" />
+                <YAxis stroke="#93a4b5" allowDecimals={false} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="total" name="Total Events" fill="#6495ed" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="critical" name="Critical Events" fill="#e06c60" radius={[4, 4, 0, 0]} />
+                <Bar
+                  dataKey="count"
+                  name="Total Events"
+                  fill="#6495ed"
+                  radius={[4, 4, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -152,7 +157,9 @@ function Analytics() {
           {loading ? (
             <p className="empty-state">Loading chart...</p>
           ) : severityData.length === 0 ? (
-            <p className="empty-state">No threat distribution available.</p>
+            <p className="empty-state">
+              No threat distribution available.
+            </p>
           ) : (
             <>
               <ResponsiveContainer width="100%" height={250}>
@@ -194,29 +201,31 @@ function Analytics() {
       <section className="panel">
         <div className="panel-heading">
           <div>
-            <h2>Threat Category Breakdown</h2>
-            <p>Distribution of monitored threat categories</p>
+            <h2>Network Protocol Breakdown</h2>
+            <p>Distribution of recorded network protocols</p>
           </div>
         </div>
 
         {loading ? (
-          <p className="empty-state">Loading threat data...</p>
-        ) : threatData.length === 0 ? (
-          <p className="empty-state">No threat category data available.</p>
+          <p className="empty-state">Loading protocol data...</p>
+        ) : protocolData.length === 0 ? (
+          <p className="empty-state">
+            No protocol data available.
+          </p>
         ) : (
           <div className="table-wrapper">
             <table>
               <thead>
                 <tr>
-                  <th>Threat Category</th>
-                  <th>Detected Count</th>
+                  <th>Protocol</th>
+                  <th>Event Count</th>
                 </tr>
               </thead>
               <tbody>
-                {threatData.map((item, index) => (
-                  <tr key={`${item.type}-${index}`}>
-                    <td>{item.type || item.severity || "Other"}</td>
-                    <td>{item.count || 0}</td>
+                {protocolData.map((item, index) => (
+                  <tr key={`${item.protocol}-${index}`}>
+                    <td>{item.protocol || "Unknown"}</td>
+                    <td>{item.count}</td>
                   </tr>
                 ))}
               </tbody>
